@@ -1,0 +1,51 @@
+# CI di reaper-collab.
+# Questa repo è PUBBLICA e contiene solo i workflow: il codice sta nella repo
+# privata animALavoro/reaper-collab e viene scaricato con un token in sola lettura
+# (secret PRIVATE_REPO_TOKEN). I minuti delle Actions sulle repo pubbliche sono gratuiti.
+#
+# ATTENZIONE: i log di questa repo sono pubblici. Gli script di test non devono
+# stampare contenuti dei file, percorsi personali o dati dei progetti.
+#
+# Avvio manuale (dal PC, nella cartella di reaper-collab):
+#   gh workflow run ci.yml -R animALavoro/reaper-collab-ci -f ref=$(git rev-parse HEAD)
+
+name: CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag o commit di reaper-collab da testare"
+        required: true
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ inputs.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Scarica reaper-collab (privata)
+        uses: actions/checkout@v4
+        with:
+          repository: animALavoro/reaper-collab
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: src
+          persist-credentials: false
+
+      - name: Esegui i test
+        shell: pwsh
+        working-directory: src
+        run: |
+          if (Test-Path scripts/ci.ps1) {
+            ./scripts/ci.ps1
+          } else {
+            Write-Host "Nessuno scripts/ci.ps1 ancora: niente da testare."
+          }
